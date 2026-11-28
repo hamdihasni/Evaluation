@@ -25,7 +25,8 @@ export async function exportPdf(model, o) {
   const orient = o.orientation === 'portrait' ? 'portrait' : 'landscape';
   const firstCover = !!(model.blocks[0] && model.blocks[0].t === 'cover');
   // la page de couverture est toujours en portrait ; les autres pages suivent le choix de l'utilisateur
-  const doc = new jsPDF({ orientation: firstCover ? 'portrait' : orient, unit: 'mm', format: 'a4' });
+  const firstCenter = !!(model.blocks[0] && model.blocks[0].t === 'center');
+  const doc = new jsPDF({ orientation: firstCover ? 'portrait' : firstCenter ? 'landscape' : orient, unit: 'mm', format: 'a4' });
   if (o.font === 'cursive') {   // police cursive intégrée (TTF) : même fichier pour le normal et le gras
     doc.addFileToVFS('Cursive.ttf', CURSIVE_B64);
     doc.addFont('Cursive.ttf', 'cursive', 'normal'); doc.addFont('Cursive.ttf', 'cursive', 'bold');
@@ -35,7 +36,7 @@ export async function exportPdf(model, o) {
   }
   const dimsOf = ori => (ori === 'portrait' ? [210, 297] : [297, 210]);
   const coverPages = new Set();   // numéros des pages de couverture (sans pied de page)
-  let [W, H] = dimsOf(firstCover ? 'portrait' : orient);
+  let [W, H] = dimsOf(firstCover ? 'portrait' : firstCenter ? 'landscape' : orient);
   const M = 12, font = o.font || 'helvetica';
   const base = Math.min(16, Math.max(8, 10 * (o.scale || 1)));      // pt
   const PT = 0.3528;                                                // mm par point
@@ -236,6 +237,33 @@ export async function exportPdf(model, o) {
     y += rowH + 4;
   }
 
+  // page paysage : titre, unité, performance attendue et difficultés, centrés dans la page (police 17)
+  function centerPage(b) {
+    if (!(y <= M + 1 && W > H)) newPage('landscape');
+    const maxW = W - 2 * M - 30, avail = H - 2 * M - 8;
+    let fs = b.size || 17, parts, total;
+    for (;; fs -= 1) {
+      const lh = fs * PT * 1.45;
+      parts = []; total = 0;
+      const add = (txt, bold, col, gap) => {
+        doc.setFont(font, bold ? 'bold' : 'normal'); doc.setFontSize(fs);
+        const ls = doc.splitTextToSize(clean(txt), maxW);
+        parts.push({ ls, bold, col, lh, gap }); total += ls.length * lh + gap;
+      };
+      add(b.title, true, pri, lh * .9);
+      b.items.forEach(it => { add(it.label, true, pri, 0); add(it.text, false, ink, lh * .9); });
+      total -= parts[parts.length - 1].gap;
+      if (total <= avail || fs <= 9) break;
+    }
+    let yy = Math.max(M, (H - total) / 2);
+    for (const p of parts) {
+      doc.setFont(font, p.bold ? 'bold' : 'normal'); doc.setFontSize(fs); doc.setTextColor(...p.col);
+      for (const l of p.ls) { doc.text(l, W / 2, yy + fs * PT, { align: 'center' }); yy += p.lh; }
+      yy += p.gap;
+    }
+    y = H;
+  }
+
   for (const b of model.blocks) {
     if (b.t === 'cover') { if (b !== model.blocks[0]) newPage('portrait'); coverPages.add(doc.getNumberOfPages()); drawCover(b); y = H; }
     else if (b.t === 'h1') { if (b.newPage && y > M) newPage(); heading(b.text, 1); }
@@ -247,6 +275,7 @@ export async function exportPdf(model, o) {
       }
       heading(b.text, 2);
     }
+    else if (b.t === 'center') centerPage(b);
     else if (b.t === 'pb') { if (y > M + 1) newPage(); }      // page indépendante
     else if (b.t === 'kv') paragraph(b.text, b.label);
     else if (b.t === 'p') paragraph(b.text);
