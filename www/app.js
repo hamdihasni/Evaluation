@@ -1561,28 +1561,32 @@ function buildModel(sel) {
     H1('Récitation — grille');
     UP('recit');
     KV('Module d’évaluation N°', S.recit.module); KV('Poème 1', S.recit.poemes.P1); KV('Poème 2', S.recit.poemes.P2);
-    PB(); CRIT('recit'); B.push(gridModel('recit')); PB();
+    CRIT('recit'); B.push(gridModel('recit')); PB();
     H2('Résultats de la mise en train'); B.push(grpModel(S.recit.groups, GROUPS_4, G4));
   }
   if (sel.includes('oral')) {
     const o = S.oral;
     H1('Expression orale — 5ème année');
-    UP('oral', true);
-    KV('Performance attendue', o.perf);
+    const i0 = B.length;
     o.obj.forEach((x, i) => KV('Objectif spécifique ' + (i + 1), x));
     KV('Structure', o.structure); KV('Lexique', o.lexique);
     o.sit.forEach((x, i) => KV('Situation S' + (i + 1), x));
     o.epr.forEach((x, i) => KV('Épreuve d’évaluation n°' + (i + 1), x));
-    PB(); CRIT('oral'); H2('Grille d’évaluation'); B.push(gridModel('oral')); PB();
+    if (B.length > i0) PB();
+    UP('oral', true);
+    KV('Performance attendue', o.perf);
+    CRIT('oral'); H2('Grille d’évaluation'); B.push(gridModel('oral')); PB();
     ERR('oral');
     H2('Résultats en expression orale'); B.push(grpModel(o.groups, GROUPS_4, G4));
   }
   if (sel.includes('lect')) {
     const l = S.lect;
     H1('Lecture — grille');
-    UP('lect');
+    const t0 = B.length;
     l.textes.forEach((t, i) => { if ((t.titre || t.texte || '').trim()) { KV(`Texte N°${i + 1}` + (t.titre ? ' — ' + t.titre : ''), t.texte || ' '); } });
-    PB(); CRIT('lect'); H2('Grille d’évaluation'); B.push(gridModel('lect')); PB();
+    if (B.length > t0) PB();
+    UP('lect');
+    CRIT('lect'); H2('Grille d’évaluation'); B.push(gridModel('lect')); PB();
     ERR('lect');
     H2('Résultats en lecture vocale'); B.push(grpModel(l.groups, GROUPS_4, G4));
     H2('Résultats en lecture compréhension'); B.push(grpModel(l.groupsComp, GROUPS_4, G4));
@@ -1592,17 +1596,19 @@ function buildModel(sel) {
     const e = S.ecrit;
     H1('Production écrite — grille');
     UP('ecrit');
-    PB(); CRIT('ecrit'); B.push(gridModel('ecrit')); PB();
+    CRIT('ecrit'); B.push(gridModel('ecrit')); PB();
     ERR('ecrit');
     H2('Résultats à l’écrit'); B.push(grpModel(e.groups, GROUPS_4, G4));
     KV('Dispositif de remédiation de la production', e.remed);
   }
   if (sel.includes('conj')) {
     const c = S.conj, d = [0, 1, 2];
-    H1('Conjugaison · Grammaire · Orthographe');
-    UP('conj');
-    d.forEach(i => KV('Difficulté n°' + (i + 1), c.diffs[i]));
-    PB();
+    const items = [];
+    if (String(c.unite || '').trim()) items.push({ label: 'Unité', text: String(c.unite) });
+    if (String(c.perf || '').trim()) items.push({ label: 'Performance attendue', text: String(c.perf) });
+    d.forEach(i => { if (String(c.diffs[i] || '').trim()) items.push({ label: 'Difficulté n°' + (i + 1), text: String(c.diffs[i]) }); });
+    if (items.length) B.push({ t: 'center', title: 'Conjugaison · Grammaire · Orthographe', items, size: 17 });
+    else H1('Conjugaison · Grammaire · Orthographe');
     const pct = k => { let ok = 0, tot = 0; for (const st of S.students) { const v = (c.marks[st.id] || {})[k]; if (v === 'ok') { ok++; tot++; } else if (v === 'ko') tot++; } return tot ? Math.round(100 * ok / tot) + ' %' : ''; };
     B.push({ t: 'table', align: 'center', firstW: 40, fit: true,
       head: [['Élève', ...d.map(i => 'Diff. ' + (i + 1))]],
